@@ -1,0 +1,332 @@
+
+
+Airgap me separately need to configure the mirror registry server
+
+Mirror registry se image pull karenge
+
+Only required separate mirror registry node
+
+Internet allow to mirror regitry while pulling image once done
+disconnected from the internet so MR having 2 Nic 
+
+1-FOR Internet ALLOW jab tak ocp image download 
+2-FOR my cluster communication pvt master and worker node will communicate
+my offline registry will be reached from this NIC
+
+
+Requirement for MRR
+RHEL 9 200GB/100GB HDD  4 GB RAM, 2CPU  
+
+Pre-requisites
+1-Set Hostname fqdn 
+2-/etc/hosts me ip and hostname add karo
+
+
+Set up Environmental Variable
+
+Define the OpenShift version architecture, and target directory
+
+export OCP_RELEASE=4.18.1
+export ARCHITECTURE=x86_64  # or 'aarch64' for ARM
+export PULL_SECRET_PATH='path/to/pull-secret.json'  ex. /root/pull-secret.json
+export SAVE_DIR='/path/to/save/ocp/images'   ex. /ocp4/images
+Ensure the save directory exits:
+
+podman login registry.redhat.io -u <user name> <password>
+
+
+VVIMP COMMAND
+
+#oc adm release mirror -a ${PULL_SECRET_PATH} --from=quay.io/openshit-release-dev/ocp-release:${OCP_RELEASE}-${ARCHITECTURE} --to-dir=${SAVE_DIR}
+
+#install podman,skopeo,wget  pkg 
+
+2-required oc command take its binary from the console.redhat.com --download--openshiftcommand line interface
+
+Download oc command from cosnole.redht.com
+
+wget  https://mirror.openshift.com/pub/openshift-v4/x86_64/clients/ocp/stable/openshift-client-linux-amd64-rhel9.tar.gz
+ 
+tar -xvzf openshift-client-linux-arm64.tar.gz
+mv oc kubelet /bin
+
+
+3 Pull secret copy from url cosnole.redht.com
+
+cat > /root/pull-secret.json
+wq!
+
+
+Mirror to disk
+
+#oc adm release mirror -a ${PULL_SECRET_PATH} --from=quay.io/openshit-release-dev/ocp-release:${OCP_RELEASE}-${ARCHITECTURE} --to-dir=${SAVE_DIR}
+
+
+quay-app.service
+quay-postgres.service
+quay-redis.service
+quay-pod.service
+
+
+| Step | What you’re doing                      |
+| ---- | -------------------------------------- |
+| 1    | Set version and paths                  |
+| 2    | Download images from Red Hat           |
+| 3    | Login to your own registry             |
+| 4    | Push images to your own registry       |
+| 5    | Tell your cluster to use your registry |
+
+
+
+🔁 2. ImageContentSourcePolicy (ICSP) – Image Redirection
+🔍 What it is:
+
+This policy tells OpenShift to pull images from your internal mirror, not from the default Red Hat or public registries.
+
+1. imageset-config.yaml – The Mirror Blueprint
+🔍 What it is:
+
+This YAML file is used by the oc-mirror tool, which downloads (mirrors) OpenShift components from the internet 
+
+
+so you can use them offline in a restricted network (air-gapped or disconnected environment).
+
+
+🔄 Why this 2-step process?
+
+1. ✅ Step 1: Mirror to local disk (./mirror)
+
+oc mirror --config=imageset-config.yaml docker://registry.example.com/ocp
+
+
+This does:
+
+Talks to Red Hat's source registry.
+
+Downloads all container images + metadata.
+
+Stores them in ./mirror folder as tar files and image catalog info.
+
+It also creates a file called ImageContentSourcePolicy.yaml (or ICSP), which is used by OpenShift to trust your registry.
+
+🧠 This step is called: "mirror to disk".
+
+2. ✅ Step 2: You manually push to your internal registry
+
+You can then do:
+
+oc mirror --from=./mirror docker://registry.example.com/ocp
+
+
+This reads from the tar files and pushes them into your internal registry.
+
+🧠 This step is called: "mirror to registry".
+
+
+
+https://myopenshiftblog.com/disconnected-registry-mirroring/ best link
+
+__________________________________________________________________________---
+
+
+
+
+oc adm release mirror -a auth.json --from=quay.io/openshift-release-dev/ocp-release:<version>-x86_64 --to=<registry-fqdn>:8443/ocp/release# Your mirror repo
+  --to-release-image=<registry-fqdn>:8443/ocp/release:<version>-x86_64
+  
+  
+  
+  ./mirror-registry install  --initUser admin --initPassword redhat@123  --quayHostname mirror.ocp.example.com --quayRoot /opt/quay
+  
+  
+  
+  
+  redhat official site
+  
+  1 DNS ENTRY or /etc/hosts of your mirror regitry
+  2 Register your system with redhat portal or local repo creates
+  3-Install podman skopeo ,buildah pkg
+  4-sudo dnf install podman buildah skopeo -y
+
+  Download the OpenShift disconnected installation tools from console.redhat.com portal
+  
+  portal url: https://console.redhat.com/openshift/downloads
+  
+Mirror registry for redhat openshift url
+
+https://mirror.openshift.com/pub/cgw/mirror-registry/latest/mirror-registry-amd64.tar.gz
+
+extract the tar file and run below .mirror-registry ansible script
+  
+  
+  
+ $./mirror-registry install --quayHostname <host_example_com> --quayRoot <example_directory_name>
+  
+  
+ $ podman login -u init -p <password> <host_example_com>:8443> --tls-verify=false
+
+ 
+ 
+ $ podman login mirror.ocp.example.com --username admin --password redhat@123
+ IF GET THEIc
+ 
+ p.example.com:8443: Get "https://mirror.ocp.example.com:8443/v2/": tls: failed to verify certificate: x509: certificate signed by unknown authority
+
+ 
+ sudo cp /opt/quay/install/quay-rootCA/rootCA.pem /etc/pki/ca-trust/source/anchors/mirror-ca.crt
+sudo update-ca-trust extract
+
+
+podman pull mirror.ocp.example.com:8443/ocp4/openshift4
+
+__________________________________________________________________________________________________________________________-
+
+STEP 2
+
+To get the oc command download the Command-line interface (CLI) tools from console.redhat.com
+
+1: url for rhel9: https://mirror.openshift.com/pub/openshift-v4/x86_64/clients/ocp/stable/openshift-client-linux-amd64-rhel9.tar.gz
+
+2: extract the tar file
+
+3: cp oc kubectl /usr/local/bin
+ 
+4  oc adm release list (optional)
+
+
+STEP 3
+
+Pull secret download from the url console.redhat.com
+
+Tokens
+pull secret
+
+cat > pull_secret.json
+
+{"auths":{"cloud.openshift.com":{"auth":"b3BlbnNoaWZ0LXJlbGVhc2UtZGV2K29jbV9hY
+2Nlc3NfNDYzNTg2ZTNkYzU0NDM2N2I0MWJhZTRkOWY2YmFiZjM6UlVORUxBRzc3MFF
+LUFczSTVOWUNFVFlMTzZZT0tLUDlVN1FIWUo5R0hPNTZFRlk3TE4zQUhGR01CQTUzM1
+wq!
+
+
+Command to Base64 Encode Username and Password
+
+$ echo -n 'admin:redhat@123' | base64
+
+To merge the base64 output and pull secret use below commands
+
+jq -s '{"auths": add.auths}' /root/pull_secret.json /root/mirror-registry-secret.json > /root/merged-pull-secret.json
+
+COrrect one below
+
+jq -s '{auths: (.[0].auths + .[1].auths)}' /root/pull_secret.json /root/mirror-registry-secret.json > /root/merged-pull-secret.json
+
+
+___________________________________________________________________________________________________________--
+
+STEP:1 
+
+PRE-REQUISITES
+
+Requirement for MRR
+RHEL 9 200GB/100GB HDD  4 GB RAM, 2CPU  
+
+Pre-requisites
+1-Set Hostname fqdn 
+2-/etc/hosts me ip and hostname add karo
+
+
+PULL/DOWNLOAD  IMAGE FROM INTERNET TO LOCAL MIRROR REGISTRY (DIRECET MIRRORING)
+
+
+Set up Environmental Variable
+
+Define the OpenShift version architecture, and target directory
+
+# Path to your Red Hat pull secret
+export PULL_SECRET_PATH=/root/pull-secret.json
+
+# OpenShift release version to mirror
+export OCP_RELEASE=4.18.1
+
+# Target architecture (x86_64, aarch64, etc.)
+export ARCHITECTURE=x86_64
+
+# Your local registry hostname (with port if needed)
+export LOCAL_REGISTRY=mirror.ocp.example.com:8443
+
+# Repository path inside the registry
+export LOCAL_REPOSITORY=ocp4/openshift4
+
+# Full destination image reference (used in --to-release-image)
+export LOCAL_RELEASE_IMAGE=${LOCAL_REGISTRY}/${LOCAL_REPOSITORY}:${OCP_RELEASE}
+
+# Source image reference from quay
+export RELEASE_IMAGE=quay.io/openshift-release-dev/ocp-release:${OCP_RELEASE}-${ARCHITECTURE}
+
+
+export PULL_SECRET_PATH=/root/merged-pull-secret.json
+export OCP_RELEASE=4.18.1
+export ARCHITECTURE=x86_64
+export LOCAL_REGISTRY=mirror.ocp.example.com:8443
+export LOCAL_REPOSITORY=ocp4/openshift4
+export RELEASE_IMAGE=quay.io/openshift-release-dev/ocp-release:${OCP_RELEASE}-${ARCHITECTURE}
+export LOCAL_RELEASE_IMAGE=${LOCAL_REGISTRY}/${LOCAL_REPOSITORY}:${OCP_RELEASE}
+
+
+
+Final Command
+$oc adm release mirror -a ${PULL_SECRET_PATH} --from=${RELEASE_IMAGE} --to-release-image=${LOCAL_RELEASE_IMAGE} --to=${LOCAL_REGISTRY}/${LOCAL_REPOSITORY}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+oc adm release info quay.io/openshift-release-dev/ocp-release:4.18.1-x86_64 -a /root/merged-pull-secret.json
+
+podman pull mirror.ocp.example.com:8443/ocp4/openshift4
+
+
+You should see all 5 registries merged under "auths":
+
+cloud.openshift.com
+
+quay.io
+
+registry.connect.redhat.com
+
+registry.redhat.io
+
+mirror.ocp.example.com:8443
+
+
+🔍 Step 1: Check both files for valid JSON
+
+Run:
+
+jq . /root/pull_secret.json
+
+
+and
+
+jq . /root/mirror-registry-secret.json
+
+
+You’ll get either:
+
+Pretty-printed valid JSON ✅
+
+Or another error that shows where the problem is ❌

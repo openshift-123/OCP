@@ -1,0 +1,131 @@
+
+Pre-requisites
+
+STEP 1 TO CREATE THE MIRROR REGISTRY
+
+Requirement for Mirror Registry
+RHEL 9 200GB/100GB HDD  4 GB RAM, 2CPU  
+  
+  1 DNS ENTRY or /etc/hosts of your mirror regitry
+  2 Register your system with redhat portal or local repo creates
+  4-sudo dnf install podman buildah skopeo -y
+  
+  Configure the mirror registry
+
+  Download the OpenShift disconnected installation tools from console.redhat.com portal
+  
+  portal url: https://console.redhat.com/openshift/downloads
+  
+Mirror registry for redhat openshift url
+
+https://mirror.openshift.com/pub/cgw/mirror-registry/latest/mirror-registry-amd64.tar.gz
+
+extract the tar file and run below .mirror-registry ansible script
+  
+  
+ $./mirror-registry install --quayHostname <host_example_com> --quayRoot <example_directory_name>
+  
+  
+  If x09 error received then build the trust by following command
+  
+  
+ sudo cp /opt/quay/install/quay-rootCA/rootCA.pem /etc/pki/ca-trust/source/anchors/mirror-ca.crt
+sudo update-ca-trust extract
+
+Then login to the local registry
+  
+ $ podman login -u init -p <password> <host_example_com>:8443> --tls-verify=false
+
+OR
+ 
+ $ podman login mirror.ocp.example.com --username admin --password redhat@123
+  
+  Try to login to mirror registry in your browser through ip https://192.168.128.10:8443
+  
+________________________________________________________________________________________________________________
+
+Step 2:Required oc command take its binary from the console.redhat.com --download--openshiftcommand line interface
+
+Download oc command from cosnole.redht.com
+
+wget  https://mirror.openshift.com/pub/openshift-v4/x86_64/clients/ocp/stable/openshift-client-linux-amd64-rhel9.tar.gz
+ 
+tar -xvzf openshift-client-linux-arm64.tar.gz
+mv oc kubelet /bin
+
+
+3 Pull secret copy from url cosnole.redht.com
+
+Add pull secret and base64 into the merged filed by below command 
+
+
+Command to Base64 Encode Username and Password
+
+$ echo -n 'admin:redhat@123' | base64
+
+cat > /root/pull-secret.json
+wq!
+
+cat > /root/mirror-registry-secret.json
+wq!
+
+jq -s '{auths: (.[0].auths + .[1].auths)}' /root/pull_secret.json /root/mirror-registry-secret.json > /root/merged-pull-secret.json
+
+Run:
+To check the syntax correction of JSON file 
+
+jq . /root/pull_secret.json
+
+jq . /root/mirror-registry-secret.json
+
+jq . /root/merged-pull-secret.json
+
+
+Below command should run without an error 
+
+oc adm release info quay.io/openshift-release-dev/ocp-release:4.18.1-x86_64 -a /root/merged-pull-secret.json 
+
+podman pull mirror.ocp.example.com:8443/ocp4/openshift4
+
+SETUP THE VARIABLE
+
+PULL/DOWNLOAD  IMAGE FROM INTERNET TO LOCAL MIRROR REGISTRY (DIRECET MIRRORING)
+
+
+Set up Environmental Variable
+
+Define the OpenShift version architecture, and target directory
+
+# Path to your Red Hat pull secret
+export PULL_SECRET_PATH=/root/pull-secret.json
+
+# OpenShift release version to mirror
+export OCP_RELEASE=4.18.1
+
+# Target architecture (x86_64, aarch64, etc.)
+export ARCHITECTURE=x86_64
+
+# Your local registry hostname (with port if needed)
+export LOCAL_REGISTRY=mirror.ocp.example.com:8443
+
+# Repository path inside the registry
+export LOCAL_REPOSITORY=ocp4/openshift4
+
+# Full destination image reference (used in --to-release-image)
+export LOCAL_RELEASE_IMAGE=${LOCAL_REGISTRY}/${LOCAL_REPOSITORY}:${OCP_RELEASE}
+
+# Source image reference from quay
+export RELEASE_IMAGE=quay.io/openshift-release-dev/ocp-release:${OCP_RELEASE}-${ARCHITECTURE}
+
+
+export PULL_SECRET_PATH=/root/merged-pull-secret.json
+export OCP_RELEASE=4.18.1
+export ARCHITECTURE=x86_64
+export LOCAL_REGISTRY=mirror.ocp.example.com:8443
+export LOCAL_REPOSITORY=ocp4/openshift4
+export RELEASE_IMAGE=quay.io/openshift-release-dev/ocp-release:${OCP_RELEASE}-${ARCHITECTURE}
+export LOCAL_RELEASE_IMAGE=${LOCAL_REGISTRY}/${LOCAL_REPOSITORY}:${OCP_RELEASE}
+
+
+Final Command
+$oc adm release mirror -a ${PULL_SECRET_PATH} --from=${RELEASE_IMAGE} --to-release-image=${LOCAL_RELEASE_IMAGE} --to=${LOCAL_REGISTRY}/${LOCAL_REPOSITORY}
